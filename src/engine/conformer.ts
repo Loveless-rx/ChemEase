@@ -9,7 +9,7 @@ export function conformerQuery(m: Molecule): string {
   if (m.atoms.length > 200) throw new Error("3D lookup is limited to 200 drawn atoms.");
   if (connectedComponents(m) !== 1) throw new Error("3D lookup supports one connected molecule at a time.");
   if (m.atoms.some(a => a.element === "R")) throw new Error("Replace unspecified R-groups before 3D lookup.");
-  if (m.atoms.some(a => a.stereo) || m.bonds.some(b => b.stereo))
+  if (m.atoms.some(a => a.stereo && m.bonds.filter(b=>b.atomA===a.id || b.atomB===a.id).length<3) || m.bonds.some(b => b.stereo))
     throw new Error("The current SMILES exporter cannot preserve stereochemistry. 3D lookup is disabled for stereo annotations.");
   const warnings = validateMolecule(m);
   if (warnings.length) throw new Error("Resolve chemistry warnings before 3D lookup.");

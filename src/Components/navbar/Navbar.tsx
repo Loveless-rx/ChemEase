@@ -1,10 +1,10 @@
-import { useRef } from "react";
+
 import { Logo, Icon } from "../common/Icon";
 import { IconButton } from "../common/IconButton";
 import { useUIStore } from "../../store/chemUIStore";
 import { useMoleculeStore, fingerprint } from "../../store/moleculeStore";
 import { useHistoryStore } from "../../store/historyStore";
-import { parseMolecule } from "../../utils/storage";
+
 import "./Navbar.css";
 export function Navbar({onSaveVersion,onResetLayout}:{onSaveVersion?:()=>void;onResetLayout?:()=>void}) {
   const tool = useUIStore((s) => s.tool),
@@ -13,7 +13,7 @@ export function Navbar({onSaveVersion,onResetLayout}:{onSaveVersion?:()=>void;on
     redo = useHistoryStore((s) => s.future.length);
   const m = useMoleculeStore((s) => s.molecule),
     saved = useMoleculeStore((s) => s.savedFingerprint);
-  const input = useRef<HTMLInputElement>(null);
+
   const dirty = fingerprint(m) !== saved;
   const set = useUIStore.getState().set;
   return (
@@ -74,9 +74,9 @@ export function Navbar({onSaveVersion,onResetLayout}:{onSaveVersion?:()=>void;on
         </button>
         <button
           className="nav-tool"
-          onClick={() => input.current?.click()}
-          title="Import ChemEase JSON"
-          aria-label="Import JSON"
+          onClick={() => set({ dialog: "smiles" })}
+          title="Import structure file or SMILES"
+          aria-label="Import structure file"
         >
           <Icon name="folder" size={16} />
         </button>
@@ -125,34 +125,6 @@ export function Navbar({onSaveVersion,onResetLayout}:{onSaveVersion?:()=>void;on
         onClick={() => set({ dialog: "help" })}
       />
       {onResetLayout && <button className="nav-tool nav-layout-reset" aria-label="Reset editor layout" title="Reset layout · restore panels and full header" onClick={onResetLayout}><Icon name="fit" size={16}/><span>Reset layout</span></button>}
-      <input
-        ref={input}
-        type="file"
-        accept=".json,application/json"
-        className="sr-only"
-        aria-label="Import molecule JSON file"
-        onChange={async (e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (!file) return;
-          try {
-            if (file.size > 2_000_000)
-              throw new Error("File exceeds the 2 MB import limit.");
-            const next = parseMolecule(await file.text());
-            if (
-              dirty &&
-              !window.confirm(
-                "Replace unsaved structure? This change can be undone.",
-              )
-            )
-              return;
-            useMoleculeStore.getState().replace(next);
-            useUIStore.getState().notify("Molecule imported.");
-          } catch (err) {
-            useUIStore.getState().notify((err as Error).message);
-          }
-        }}
-      />
     </nav>
   );
 }

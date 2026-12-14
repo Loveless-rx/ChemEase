@@ -1,3 +1,5 @@
+import { currentKit,registerKit } from "../../engine/toolkit";
+import { loadRDKit } from "../../engine/rdkit";
 import { HeaderLayoutToggle } from "../../Components/navbar/HeaderLayoutToggle";
 import { AccountButton, AccountStatus } from "../account/AccountUI";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -44,6 +46,13 @@ export function WorkspaceShell({onIntro}:{onIntro:()=>void}) {
   const molecule=useMoleculeStore(s=>s.molecule);
   const [dialog,setDialog]=useState<"save"|"project"|null>(null),[project,setProject]=useState<Project|undefined>();
   const [booted,setBooted]=useState(false),[busy,setBusy]=useState(false),[actionError,setActionError]=useState("");
+  const [,refreshStereo]=useState(false);
+  useEffect(()=>{
+    if(currentKit() || !(molecule.atoms.some(a=>a.stereo) || data.versions.some(v=>v.graph.atoms.some(a=>a.stereo)))) return;
+    let active=true;
+    loadRDKit().then(kit=>{if(active){registerKit(kit);refreshStereo(true);}}).catch(()=>{if(active)setActionError("Unable to load stereochemistry. Reload to retry.");});
+    return ()=>{active=false;};
+  },[data.versions,molecule]);
   const backupInput=useRef<HTMLInputElement>(null);
   useEffect(()=>{
     let alive=true,unsubscribe:(()=>void)|undefined;

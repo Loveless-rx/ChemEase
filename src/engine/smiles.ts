@@ -2,6 +2,7 @@ import type { Atom, Molecule, Bond } from "../types/chem";
 import { adjacency } from "./chemistry";
 import { valenceMap } from "./valence";
 import { validateMolecule } from "./validation";
+import { currentKit, toolkitMol } from "./toolkit";
 export interface SmilesResult {
   smiles: string;
   error: string | null;
@@ -13,6 +14,14 @@ export function generateSmiles(m: Molecule): SmilesResult {
       smiles: "",
       error: "SMILES export is limited to 1,500 drawn atoms.",
     };
+  if (m.atoms.some(a=>a.stereo) || m.bonds.some(b=>b.directional)) {
+    const kit = currentKit();
+    if (!kit) return {smiles:"", error:"Waiting for stereochemistry validation."};
+    try {
+      const mol=toolkitMol(kit,m);
+      try { return {smiles:mol.get_smiles(),error:null}; } finally { mol.delete(); }
+    } catch(e) { return {smiles:"",error:(e as Error).message}; }
+  }
   const vals = valenceMap(m);
   const issues = validateMolecule(m);
   if (

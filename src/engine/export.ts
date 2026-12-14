@@ -32,6 +32,8 @@ export function moleculeSvg(m: Molecule, options: Partial<RenderOptions> & {high
     bg = dark ? "#222127" : "#fffefa",
     ink = dark ? "#f1edf4" : "#2d2b32";
   const context = renderContext(m);
+  if (context.wedges.size < m.atoms.filter(a=>a.stereo).length)
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 70"><text x="12" y="38" fill="#9375bd">Stereo preview unavailable</text></svg>';
   const label = (a: Molecule["atoms"][number]) =>
     atomLabel(a, context.adj.get(a.id)?.length || 0, options.showCarbons);
   const highlightedAtoms=new Set(options.highlightAtoms??[]),highlightedBonds=new Set(options.highlightBonds??[]);
@@ -41,7 +43,7 @@ export function moleculeSvg(m: Molecule, options: Partial<RenderOptions> & {high
       d = context.atomMap.get(b.atomB);
     if (!a || !d) continue;
     if(highlightedBonds.has(b.id))body+=`<line x1="${a.x}" y1="${a.y}" x2="${d.x}" y2="${d.y}" stroke="#b797e6" stroke-opacity="0.5" stroke-width="10" stroke-linecap="round"/>`;
-    for (const p of bondSegments(b, a, d, label(a), label(d)))
+    for (const p of bondSegments(b, a, d, label(a), label(d),context.wedges.get(b.id)))
       body += `<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="${ink}" stroke-width="${p.dashed ? 1.35 : 1.85}" stroke-linecap="round" ${p.dashed ? 'stroke-dasharray="4 4"' : ""}/>`;
   }
   for (const a of m.atoms) {
@@ -109,6 +111,8 @@ export async function exportMolecule(
     );
     return;
   }
+  if (m.atoms.some(a=>a.stereo) && renderContext(m).wedges.size < m.atoms.filter(a=>a.stereo).length)
+    throw new Error("Cannot show every stereocentre. Check the structure and wait for analysis.");
   const svg = moleculeSvg(m, {...options,branded:true});
   if (format === "svg") {
     downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${name}.svg`);

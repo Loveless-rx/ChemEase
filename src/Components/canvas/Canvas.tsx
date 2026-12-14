@@ -3,6 +3,7 @@ import { useUIStore } from "../../store/chemUIStore";
 import { useMoleculeStore, fingerprint } from "../../store/moleculeStore";
 import { useCanvasInteraction } from "../../hooks/useCanvasInteraction";
 import { useMoleculeAnalysis } from "../../hooks/useMoleculeAnalysis";
+import { currentKit } from "../../engine/toolkit";
 import { renderContext, atomLabel } from "../../engine/rendering";
 import { bounds } from "../../engine/geometry";
 import { AtomShape } from "./AtomShape";
@@ -38,8 +39,9 @@ export function Canvas() {
     pending = useUIStore((s) => s.pendingAtom),
     fitVersion = useUIStore((s) => s.fitVersion);
   const { lasso, ...handlers } = useCanvasInteraction(ref);
-  const context = useMemo(() => renderContext(m), [m]);
   const analysis = useMoleculeAnalysis();
+  const kit=currentKit();
+  const context = useMemo(() => renderContext(m,kit), [m,kit]);
   const warningIds = new Set(analysis.warnings.map((w) => w.atomId));
   useEffect(() => {
     const node = ref.current!;
@@ -172,6 +174,7 @@ export function Canvas() {
               <BondShape
                 key={b.id}
                 bond={b}
+                wedge={context.wedges.get(b.id)}
                 a={a}
                 d={d}
                 labelA={atomLabel(

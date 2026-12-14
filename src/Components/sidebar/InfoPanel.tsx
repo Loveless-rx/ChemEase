@@ -97,6 +97,16 @@ export function InfoPanel({onCollapse}: {onCollapse?:()=>void} = {}) {
                   </dd>
                 </dl>
                 <label className="atom-control">
+                  Tetrahedral configuration
+                  <select className="secondary" value={a.stereo ?? ""} aria-label="Tetrahedral configuration"
+                    onChange={e=>useMoleculeStore.getState().patchAtom(a.id,{stereo:e.target.value as "@"|"@@" || undefined})}>
+                    <option value="">Unspecified</option>
+                    <option value="@">Counterclockwise</option>
+                    <option value="@@">Clockwise</option>
+                  </select>
+                  <small>Relative to bond order in the editor</small>
+                </label>
+                <label className="atom-control">
                   Formal charge
                   <input
                     aria-label="Selected atom charge"

@@ -19,6 +19,12 @@ export function buildChemicalFile(rdkit: MainModule, m: Molecule, format: Chemic
       if (format === "smi") text = `${mol.get_smiles()}\t${m.metadata.name.replace(/[\r\n\t]/g," ")}\n`;
       else {
         text = mol.get_v3Kmolblock();
+        if (m.atoms.some(a=>a.stereo) || m.bonds.some(b=>b.directional)) {
+          const check=rdkit.get_mol(text);
+          try {
+            if (!check || check.get_smiles() !== mol.get_smiles()) throw new Error("The drawing cannot preserve stereo in this file. Adjust the layout or export SMILES.");
+          } finally { check?.delete(); }
+        }
         if (format === "sdf") text += `\n> <NAME>\n${m.metadata.name.replace(/[\r\n]/g," ")}\n\n> <CANONICAL_SMILES>\n${mol.get_smiles()}\n\n$$$$\n`;
       }
     } finally { mol.delete(); }

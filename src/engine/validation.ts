@@ -66,7 +66,7 @@ export function validateMolecule(m: Molecule): Warning[] {
       add("Aromatic bond endpoint is not marked aromatic.", "error");
     if (a.isotope && !ISOTOPE_MASSES[`${a.element}:${a.isotope}`])
       add("Isotope mass unavailable; molecular weight is not reported.");
-    if (a.stereo) add("Stereochemistry is stored but not interpreted.");
+    if (a.stereo && (adj.get(a.id)?.length ?? 0)<3) add("Stereochemistry requires at least three neighbours.");
     if (a.lonePairs > 0)
       add(
         "Lone pairs are visual annotations; electron counting is not validated.",

@@ -1,3 +1,4 @@
+import { csvRecords } from "../../engine/delimited";
 import type { Molecule } from "../../models/Molecule";
 import type { BoundToolkitResult } from "../workspace/descriptorCache";
 import type { AlertResult } from "../medicinalChemistry/analysis";
@@ -9,18 +10,6 @@ export const BATCH_LIMIT=50, BATCH_BYTES=250*1024;
 export interface BatchInput {row:number;smiles:string;name:string}
 export interface BatchRow extends BatchInput {graph?:Molecule;canonical?:string;duplicate?:string;error?:string;status:"ready"|"invalid"|"duplicate"|"running"|"saved"|"failed"|"cancelled";versionId?:string;descriptorId?:string}
 export interface BatchOptions {rules:boolean;alerts:boolean;solubility?:boolean}
-function csvRecords(text:string):string[][] {
-  const rows:string[][]=[];let fields:string[]=[],value="",quoted=false,closed=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(quoted){if(c==='"'){if(text[i+1]==='"'){value+='"';i++;}else{quoted=false;closed=true;}}else value+=c;continue;}
-    if(c==='"'){if(value||closed)throw new Error("Invalid CSV quoting. Quote the whole field and double embedded quotes.");quoted=true;}
-    else if(c===','||c==='\n'||c==='\r'){fields.push(value);value="";closed=false;if(c!==','){if(c==='\r'&&text[i+1]==='\n')i++;if(fields.some(f=>f.trim()))rows.push(fields);fields=[];}}
-    else{if(closed)throw new Error("Unexpected text after a quoted CSV field.");value+=c;}
-  }
-  if(quoted)throw new Error("CSV contains an unclosed quoted field.");
-  fields.push(value);if(fields.some(f=>f.trim()))rows.push(fields);return rows;
-}
 export function parseBatch(text:string,format:"csv"|"smi"):BatchInput[] {
   if(new TextEncoder().encode(text).length>BATCH_BYTES)throw new Error("Batch input is limited to 250 KB.");
   text=text.replace(/^\uFEFF/,"");let rows:BatchInput[];

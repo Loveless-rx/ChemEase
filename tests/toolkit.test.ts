@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import initRDKit from "@rdkit/rdkit";
-import { calculateToolkit, importSmiles, toolkitMol, chemistryKey, estimateLogD, parseSmilesFile } from "../src/engine/toolkit";
+import { PreviewOnly, calculateToolkit, importSmiles, toolkitMol, chemistryKey, estimateLogD, parseSmilesFile } from "../src/engine/toolkit";
 import { buildChemicalFile } from "../src/engine/chemicalFiles";
 import { analyzeMolecule } from "../src/engine/analysis";
 import { template } from "../src/engine/templates";
@@ -25,6 +25,10 @@ test("RDKit aspirin reference descriptors and editor template agree", async () =
   assert.equal(d.smiles, drawn.smiles); close(d.weight, drawn.weight);
 });
 for (const [smiles, formula] of [
+  ["CN1C(=O)S/C(=C/c2ccc(cc2)N(C)C)C1=O","C13H14N2O2S"],
+  ["O=C1S/C(=C/c2ccc(cc2)N(C)C)C(=O)N1Cc1ccccc1","C19H18N2O2S"],
+  ["O=C1NC(=O)S\\C1=C\\c1ccc(cc1)c1ccccc1","C16H11NO2S"],
+  ["F/C=C/F","C2H2F2"], ["F/C=C\\F","C2H2F2"],
   ["Cn1c(=O)c2c(ncn2C)n(C)c1=O", "C8H10N4O2"],
   ["c1cc[nH]c1", "C4H5N"], ["c1ccc2ccccc2c1", "C10H8"],
   ["[NH4+]", "H4N"], ["[Na+].[Cl-]", "ClNa"],
@@ -45,7 +49,7 @@ for (const [smiles, formula] of [
 }
 test("SMILES rejects invalid, stereo, radical, wildcard and annotations safely", async () => {
   const r = await engine;
-  for (const input of ["", "not a molecule", "C1CC", "C(C)(C)(C)(C)C", "N[C@@H](C)C(=O)O", "F/C=C/F", "[CH3]", "*CC", "CCO ethanol", "CCO |atomProp:0.foo.bar|", "C".repeat(10001)]) assert.throws(() => importSmiles(r, input), undefined, input);
+  for (const input of ["", "not a molecule", "C1CC", "C(C)(C)(C)(C)C", "[CH3]", "*CC", "CCO ethanol", "CCO |atomProp:0.foo.bar|", "C".repeat(10001)]) assert.throws(() => importSmiles(r, input), undefined, input);
 });
 test("drawn graph edits update descriptors and undo restores chemistry", async () => {
   const r = await engine, store = useMoleculeStore;
@@ -102,4 +106,60 @@ test("downloaded SMILES files can be read back with their names", async () => {
   assert.equal(calculateToolkit(r,importSmiles(r,parsed.smiles,parsed.name)).smiles,"CCO");
   assert.deepEqual(parseSmilesFile("\uFEFF# comment\nCCO ethanol\n"),{smiles:"CCO",name:"ethanol"});
   assert.throws(() => parseSmilesFile("CCO ethanol\nCC methane"),/one molecule/);
+});
+
+test("valid unsupported chirality gets a preview while broken rings fail validation",async()=>{
+  const r=await engine;
+  assert.throws(()=>importSmiles(r,"C[C@H](O)C"),e=>e instanceof PreviewOnly && e.message.includes("distinct tetrahedral") && e.image.startsWith("data:image/"));
+  assert.throws(()=>importSmiles(r,"C1CC"),/Invalid SMILES/);
+});
+test("directional bonds survive SMILES and MOL export across varied substituents",async()=>{
+  const r=await engine;
+  for(const left of ["CC","Br","CO","c1ccccc1","N#C"]) for(const right of ["C","Cl","C(=O)O","c1ccncc1"]) {
+    const outputs=new Set<string>();
+    for(const direction of ["/","\\"]){
+      const graph=importSmiles(r,left+"/C=C"+direction+right);
+      const canonical=buildChemicalFile(r,graph,"smi").text.split("\t")[0];
+      outputs.add(canonical);
+      const mol=r.get_mol(buildChemicalFile(r,graph,"mol").text)!;
+      try { assert.equal(mol.get_smiles(),canonical); } finally { mol.delete(); }
+    }
+    assert.equal(outputs.size,2);
+  }
+});
+
+import { renderContext } from "../src/engine/rendering";
+for(const input of ["C[C@H](O)C(=O)O","C[C@@H](O)C(=O)O","N[C@@H](C)C(=O)O","F[C@](Br)(Cl)I","C[C@H](O)[C@@H](F)Cl","C[C@@H](O)/C=C/F","O[C@H]1CCC[C@@H]1F"]){
+ test("editable tetrahedral round trip "+input,async()=>{
+  const r=await engine, original=r.get_mol(input)!;
+  const graph=parseMolecule(JSON.stringify(importSmiles(r,input)));
+  graph.atoms.forEach(a=>a.x=-a.x);
+  const canonical=original.get_smiles();original.delete();
+  assert.equal(calculateToolkit(r,graph).smiles,canonical);
+  assert.equal(renderContext(graph).wedges.size,graph.atoms.filter(a=>a.stereo).length);
+  for(const format of ["smi","mol","sdf"] as const){
+    const file=buildChemicalFile(r,graph,format);
+    const restored=r.get_mol(format==="smi"?file.text.split("\t")[0]:file.text)!;
+    try {assert.equal(restored.get_smiles(),canonical);} finally {restored.delete();}
+  }
+  const centre=graph.atoms.find(a=>a.stereo)!;
+  centre.stereo=centre.stereo==="@"?"@@":"@";
+  assert.notEqual(calculateToolkit(r,graph).smiles,canonical);
+ });
+}
+
+test("editor edits, inversion, undo and reload preserve tetrahedral parity",async()=>{
+ const r=await engine, store=useMoleculeStore.getState();
+ const graph=importSmiles(r,"C[C@H](O)C(=O)O");
+ store.replace(graph);
+ store.patchAtom(graph.atoms[0].id,{element:"F"});
+ const current=()=>calculateToolkit(r,parseMolecule(JSON.stringify(useMoleculeStore.getState().molecule))).smiles;
+ const ref=r.get_mol("F[C@H](O)C(=O)O")!;
+ const expected=ref.get_smiles(); ref.delete();
+ assert.equal(current(),expected);
+ store.patchAtom(graph.atoms[1].id,{stereo:"@@"});
+ assert.notEqual(current(),expected);
+ store.undo();assert.equal(current(),expected);
+ store.remove([graph.atoms[0].id],[]);
+ assert.throws(current,/Stereo centre/);
 });

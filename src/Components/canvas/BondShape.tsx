@@ -3,6 +3,7 @@ import type { Atom, Bond } from "../../types/chem";
 import { bondSegments } from "../../engine/rendering";
 export const BondShape = memo(function BondShape({
   bond: b,
+  wedge,
   a,
   d,
   labelA,
@@ -11,6 +12,7 @@ export const BondShape = memo(function BondShape({
   onKeyboardSelect,
 }: {
   bond: Bond;
+  wedge?: import("../../engine/rendering").Wedge;
   a: Atom;
   d: Atom;
   labelA: boolean;
@@ -18,7 +20,7 @@ export const BondShape = memo(function BondShape({
   selected: boolean;
   onKeyboardSelect: (id: string) => void;
 }) {
-  const segments = bondSegments(b, a, d, labelA, labelB);
+  const segments = bondSegments(b, a, d, labelA, labelB, wedge);
   return (
     <g
       data-bond={b.id}

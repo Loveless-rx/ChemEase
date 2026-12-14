@@ -110,6 +110,7 @@ export function parseMolecule(raw: string): Molecule {
       atomB: b.atomB,
       type: b.type,
       stereo: b.stereo,
+      ...(b.directional === true && b.type === "double" ? {directional:true} : {}),
     })),
     metadata: {
       name:

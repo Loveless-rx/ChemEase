@@ -2,6 +2,8 @@ import type { Atom, Molecule, Bond } from "../types/chem";
 import { clippedLine } from "./geometry";
 import { valenceMap } from "./valence";
 import { adjacency } from "./chemistry";
+import { currentKit, toolkitMol } from "./toolkit";
+export interface Wedge { reverse:boolean; hashed:boolean }
 export interface RenderOptions {
   showCarbons: boolean;
   showHydrogens: boolean;
@@ -22,8 +24,17 @@ export function bondSegments(
   d: Atom,
   labelA: boolean,
   labelB: boolean,
+  wedge?:Wedge,
 ) {
   const p = clippedLine(a, d, labelA ? 18 : 0, labelB ? 18 : 0);
+  if (wedge) {
+    const steps=wedge.hashed?7:Math.max(10,Math.ceil(Math.hypot(p.x2-p.x1,p.y2-p.y1)));
+    return Array.from({length:steps},(_,i)=>{
+      const t=(i+0.5)/steps, width=4.5*t, f=wedge.reverse?1-t:t;
+      const x=p.x1+(p.x2-p.x1)*f, y=p.y1+(p.y2-p.y1)*f;
+      return {x1:x-p.nx*width,y1:y-p.ny*width,x2:x+p.nx*width,y2:y+p.ny*width,dashed:false};
+    });
+  }
   const offsets =
     b.type === "double"
       ? [-2.7, 2.7]
@@ -40,8 +51,23 @@ export function bondSegments(
     dashed: b.type === "aromatic" && i === 1,
   }));
 }
-export function renderContext(m: Molecule) {
+export function renderContext(m: Molecule, kit=currentKit()) {
+  const wedges=new Map<string,Wedge>();
+
+  if (kit && m.atoms.some(a=>a.stereo)) {
+    try {
+      const mol=toolkitMol(kit,m);
+      try {
+        const block=mol.get_v3Kmolblock().split("BEGIN BOND")[1]?.split("END BOND")[0] ?? "";
+        for (const hit of block.matchAll(/V30 (\d+) 1 (\d+) \d+ .*?CFG=([13])/g)) {
+          const bond=m.bonds[Number(hit[1])-1];
+          if (bond) wedges.set(bond.id,{reverse:m.atoms[Number(hit[2])-1]?.id!==bond.atomA,hashed:hit[3]==="3"});
+        }
+      } finally { mol.delete(); }
+    } catch { /* Incomplete edits are diagnosed by the analysis panel. */ }
+  }
   return {
+    wedges,
     valences: valenceMap(m),
     adj: adjacency(m),
     atomMap: new Map(m.atoms.map((a) => [a.id, a])),

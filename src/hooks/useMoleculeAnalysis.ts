@@ -14,7 +14,7 @@ export function useMoleculeAnalysis() {
     () =>
       JSON.stringify({
         version: 1,
-        atoms: m.atoms.map((a) => ({ ...a, x: 0, y: 0 })),
+        atoms: m.bonds.some(b=>b.directional) ? m.atoms : m.atoms.map((a) => ({ ...a, x: 0, y: 0 })),
         bonds: m.bonds,
         metadata: { name: "", createdAt: "", updatedAt: "" },
       }),

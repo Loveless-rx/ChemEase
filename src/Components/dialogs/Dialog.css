@@ -184,3 +184,9 @@
     font-size: 16px;
   }
 }
+
+.structure-file { display:grid; gap:8px; padding:14px; background:var(--accent-soft); border:1px solid var(--border); border-radius:12px; font-size:12px; }
+.structure-file button { justify-self:start; }
+.structure-file small { color:var(--text-muted); line-height:1.5; font-size:11px; }
+.smiles-import select { min-width:0; width:100%; background:var(--bg); color:var(--text); padding:10px; border:1px solid var(--border); border-radius:8px; }
+.smiles-import > label { grid-template-columns:minmax(0,1fr); }

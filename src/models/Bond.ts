@@ -4,5 +4,6 @@ export interface Bond {
   atomA: string;
   atomB: string;
   type: BondType;
+  directional?: boolean;
   stereo?: "up" | "down";
 }
